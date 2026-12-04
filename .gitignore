@@ -11,3 +11,6 @@ wheels/
 
 # SQLite database file
 *.db
+
+# Учебные файлы, не для сдачи
+learn/
