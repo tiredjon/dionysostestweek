@@ -1,0 +1,58 @@
+import pytest
+
+
+def get_qty(client, sku):
+    products = client.get("/products").json()
+    return next(p["qty"] for p in products if p["sku"] == sku)
+
+
+def test_new_product_has_zero_qty(product):
+    assert product == {"sku": "A-100", "name": "Кружка белая", "qty": 0}
+
+
+def test_receive_increases_qty(client, product):
+    response = client.post("/products/A-100/receive", json={"qty": 5})
+
+    assert response.status_code == 200
+    assert response.json()["qty"] == 5
+    assert get_qty(client, "A-100") == 5
+
+
+def test_ship_decreases_qty(client, product):
+    client.post("/products/A-100/receive", json={"qty": 5})
+
+    response = client.post("/products/A-100/ship", json={"qty": 3})
+
+    assert response.status_code == 200
+    assert response.json()["qty"] == 2
+    assert get_qty(client, "A-100") == 2
+
+
+def test_ship_more_than_stock_is_rejected(client, product):
+    client.post("/products/A-100/receive", json={"qty": 2})
+
+    response = client.post("/products/A-100/ship", json={"qty": 3})
+
+    assert response.status_code == 409
+    assert "Недостаточно товара" in response.json()["detail"]
+    assert get_qty(client, "A-100") == 2
+
+
+def test_duplicate_sku_is_rejected(client, product):
+    response = client.post("/products", json={"sku": "A-100", "name": "Другая кружка"})
+
+    assert response.status_code == 409
+
+
+def test_unknown_product_returns_404(client):
+    response = client.post("/products/NOPE/receive", json={"qty": 1})
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("bad_qty", [0, -1, 2.5, "5", None])
+def test_invalid_qty_is_rejected(client, product, bad_qty):
+    response = client.post("/products/A-100/receive", json={"qty": bad_qty})
+
+    assert response.status_code == 422
+    assert get_qty(client, "A-100") == 0
