@@ -56,3 +56,27 @@ def test_invalid_qty_is_rejected(client, product, bad_qty):
 
     assert response.status_code == 422
     assert get_qty(client, "A-100") == 0
+
+
+def test_history_records_receive_and_ship(client, product):
+    client.post("/products/A-100/receive", json={"qty": 5})
+    client.post("/products/A-100/ship", json={"qty": 3})
+
+    response = client.get("/products/A-100/history")
+
+    assert response.status_code == 200
+    history = response.json()
+    assert [(m["kind"], m["qty"]) for m in history] == [("receive", 5), ("ship", 3)]
+    assert history[0]["created_at"].endswith("Z")
+
+
+def test_rejected_ship_is_not_in_history(client, product):
+    client.post("/products/A-100/ship", json={"qty": 1})
+
+    assert client.get("/products/A-100/history").json() == []
+
+
+def test_history_of_unknown_product_returns_404(client):
+    response = client.get("/products/NOPE/history")
+
+    assert response.status_code == 404
