@@ -8,7 +8,7 @@ is recorded in the movement history.
 
 **Stack:** Python 3.13, FastAPI, SQLAlchemy 2, SQLite, Pydantic, pytest, package manager [uv](https://docs.astral.sh/uv/).
 
-**Presentation:** [docs/presentation.pdf](docs/presentation.pdf) (12 slides). How AI was used: [AI.md](AI.md).
+**Presentation:** [presentation/Dionysos_Warehouse_API.pdf](presentation/Dionysos_Warehouse_API.pdf) (7 slides). How AI was used: [AI.md](AI.md).
 
 ## How to run
 
