@@ -52,7 +52,7 @@ def test_unknown_product_returns_404(client):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("bad_qty", [0, -1, 2.5, "5", None])
+@pytest.mark.parametrize("bad_qty", [0, -1, 2.5, 5.0, "5", True, None])
 def test_invalid_qty_is_rejected(client, product, bad_qty):
     response = client.post("/products/A-100/receive", json={"qty": bad_qty})
 
