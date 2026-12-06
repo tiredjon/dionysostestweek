@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 
@@ -80,3 +82,29 @@ def test_history_of_unknown_product_returns_404(client):
     response = client.get("/products/NOPE/history")
 
     assert response.status_code == 404
+
+
+def test_concurrent_receives_are_not_lost(client, product):
+    with ThreadPoolExecutor(20) as pool:
+        codes = list(pool.map(
+            lambda _: client.post("/products/A-100/receive", json={"qty": 1}).status_code,
+            range(100),
+        ))
+
+    assert codes == [200] * 100
+    assert get_qty(client, "A-100") == 100
+
+
+def test_concurrent_ships_never_exceed_stock(client, product):
+    client.post("/products/A-100/receive", json={"qty": 10})
+
+    with ThreadPoolExecutor(20) as pool:
+        codes = list(pool.map(
+            lambda _: client.post("/products/A-100/ship", json={"qty": 1}).status_code,
+            range(50),
+        ))
+
+    assert codes.count(200) == 10
+    assert codes.count(409) == 40
+    assert get_qty(client, "A-100") == 0
+    assert len(client.get("/products/A-100/history").json()) == 11

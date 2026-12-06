@@ -1,5 +1,6 @@
 from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
@@ -18,7 +19,11 @@ def create_product(data: ProductCreate, db: Session = Depends(get_db)):
 
     product = Product(sku=data.sku, name=data.name)
     db.add(product)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, f"Товар с артикулом '{data.sku}' уже существует")
     db.refresh(product)
     return product
 
@@ -39,7 +44,12 @@ def get_product_or_404(db: Session, sku: str) -> Product:
 def receive_product(sku: str, data: QtyIn, db: Session = Depends(get_db)):
     product = get_product_or_404(db, sku)
 
-    product.qty += data.qty
+    db.execute(
+        update(Product)
+        .where(Product.id == product.id)
+        .values(qty=Product.qty + data.qty)
+        .execution_options(synchronize_session=False)
+    )
     db.add(Movement(product_id=product.id, kind="receive", qty=data.qty))
     db.commit()
     db.refresh(product)
@@ -50,14 +60,21 @@ def receive_product(sku: str, data: QtyIn, db: Session = Depends(get_db)):
 def ship_product(sku: str, data: QtyIn, db: Session = Depends(get_db)):
     product = get_product_or_404(db, sku)
 
-    if data.qty > product.qty:
+    result = db.execute(
+        update(Product)
+        .where(Product.id == product.id, Product.qty >= data.qty)
+        .values(qty=Product.qty - data.qty)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount == 0:
+        db.rollback()
+        db.refresh(product)
         raise HTTPException(
             409,
             f"Недостаточно товара '{sku}': на складе {product.qty}, "
             f"а списать пытаются {data.qty}",
         )
 
-    product.qty -= data.qty
     db.add(Movement(product_id=product.id, kind="ship", qty=data.qty))
     db.commit()
     db.refresh(product)
