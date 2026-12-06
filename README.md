@@ -16,8 +16,6 @@ is recorded in the movement history.
 and all dependencies at the exact versions pinned in `uv.lock`. A Python already installed on the system
 (any version) does not interfere and is not used.
 
-The repository is private: `git clone` requires access to it on GitHub (you have been added as a collaborator).
-
 1. Install uv (if you don't have it yet).
 
    macOS / Linux:
