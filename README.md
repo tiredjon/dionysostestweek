@@ -8,6 +8,8 @@ is recorded in the movement history.
 
 **Stack:** Python 3.13, FastAPI, SQLAlchemy 2, SQLite, Pydantic, pytest, package manager [uv](https://docs.astral.sh/uv/).
 
+**Presentation:** [docs/presentation.pdf](docs/presentation.pdf) (12 slides). How AI was used: [AI.md](AI.md).
+
 ## How to run
 
 **What the machine needs:** `git`, internet access and **uv**. You do not need to install Python: uv downloads Python 3.13
