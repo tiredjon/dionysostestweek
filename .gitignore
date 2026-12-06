@@ -12,5 +12,5 @@ wheels/
 # SQLite database file
 *.db
 
-# Учебные файлы, не для сдачи
+# Personal study notes, not part of the submission
 learn/

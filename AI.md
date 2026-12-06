@@ -1,77 +1,79 @@
-# Как я работал с ИИ
+# How I worked with AI
 
-## Инструменты
+## Tools
 
-- **Claude Code** (модель Claude Opus 5.5) в десктоп-приложении Claude — основной инструмент.
-  Использовал его, чтобы:
-  - разобрать задание и разбить работу на этапы (каждый этап — отдельный коммит);
-  - объяснить FastAPI, SQLAlchemy и Pydantic на примерах из моего кода — до этого проекта я с FastAPI не работал;
-  - писать код и тесты, а потом проверять их на живом сервере через curl;
-  - составить README.
+- **Claude Code** (Claude Opus 5.5 model) in the Claude desktop app — the main tool.
+  I used it to:
+  - break down the task and split the work into stages (each stage is a separate commit);
+  - explain FastAPI, SQLAlchemy and Pydantic using examples from my own code — I had not worked with FastAPI before this project;
+  - write code and tests, and then check them against a live server with curl;
+  - write the README.
 
-Каждый модуль после генерации я разбирал отдельно: что делает каждая строка и почему сделано именно так.
+After each module was generated, I went through it separately: what every line does and why it is done this way.
 
-## Примеры промптов
+## Example prompts
 
-1. **Планирование:**
-   > Давай сделаем этот проект. Пиши код максимально понятно, каждый модуль потом разберём отдельно.
-   > Мы в бэкенд-треке. Разбей всё на сессии.
+The prompts were written in Russian; below are English translations.
 
-   ИИ разбил работу на этапы: приёмка/списание → тесты → история движений → README → презентация.
+1. **Planning:**
+   > Let's build this project. Write the code as clearly as possible, we'll go through each module separately later.
+   > We're on the backend track. Split everything into sessions.
 
-2. **Проверка перед пушем:**
-   > Проверь, работает ли сессия 1, нет ли ошибок. Если нет — удали все комментарии и запушь в GitHub.
+   The AI split the work into stages: receive/ship → tests → movement history → README → presentation.
 
-   ИИ поднял настоящий сервер и прогнал через curl все сценарии из задания (дубликат, минус,
-   некорректные `qty`, 404, перезапуск с сохранением данных), и только после этого закоммитил.
+2. **Check before pushing:**
+   > Check whether session 1 works and has no errors. If it doesn't, remove all comments and push to GitHub.
 
-3. **Обучение:**
-   > Объясни database.py: зачем get_db с yield, а не просто глобальная сессия?
+   The AI started a real server and ran every scenario from the task through curl (duplicate, going below zero,
+   invalid `qty`, 404, restart with data persisted), and only then committed.
 
-## Где ИИ ошибся и как это поймали
+3. **Learning:**
+   > Explain database.py: why get_db with yield instead of just a global session?
 
-### 1. Устаревшая библиотека для тестов
+## Where the AI made mistakes and how they were caught
 
-На первом шаге ИИ добавил в зависимости для тестов `httpx`. Когда дошли до автотестов, при запуске
-pytest появилось предупреждение:
+### 1. Outdated test library
+
+In the first step the AI added `httpx` to the test dependencies. When we got to the automated tests,
+pytest showed a warning:
 
 ```
 StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
 ```
 
-В текущей версии Starlette тестовый клиент перешёл на `httpx2`, а ИИ предложил вариант из старых версий.
-Посмотрели исходник `starlette/testclient.py`, убедились, что он сначала ищет `httpx2`,
-и заменили зависимость: `uv remove --dev httpx && uv add --dev httpx2`. Предупреждение пропало.
+In the current version of Starlette the test client moved to `httpx2`, while the AI suggested the option from older versions.
+We looked at the source of `starlette/testclient.py`, confirmed it looks for `httpx2` first,
+and replaced the dependency: `uv remove --dev httpx && uv add --dev httpx2`. The warning went away.
 
-### 2. Ложная ошибка 422 при ручной проверке
+### 2. A false 422 error during manual testing
 
-При проверке истории движений ИИ сохранил заголовок в переменную и вызывал curl так:
+While checking the movement history, the AI stored the header in a variable and called curl like this:
 
 ```bash
 J='-H Content-Type:application/json'
 curl -X POST .../ship $J -d '{"qty":2}'
 ```
 
-Все запросы вернули 422 — как будто сломалась валидация. Но тесты при этом проходили, и в ответе было видно,
-что сервер получил JSON как обычную строку. Причина оказалась не в коде, а в команде: в zsh переменная без
-кавычек не разбивается на слова, и заголовок `Content-Type` уходил искажённым. Повторили с
-`-H "Content-Type: application/json"` — всё заработало.
+All requests returned 422 — as if validation were broken. But the tests were passing, and the response showed
+that the server had received the JSON as a plain string. The cause was not the code but the command: in zsh an unquoted
+variable is not split into words, so the `Content-Type` header was sent garbled. We repeated it with
+`-H "Content-Type: application/json"` and everything worked.
 
-Вывод: прежде чем чинить код, нужно проверить, что сломан именно код, а не способ проверки.
-Поэтому в README все примеры curl написаны с заголовком в кавычках.
+Takeaway: before fixing the code, check that it really is the code that's broken and not the way you test it.
+That's why all curl examples in the README have the header in quotes.
 
-### 3. Остатки терялись при одновременных запросах
+### 3. Stock was lost under concurrent requests
 
-ИИ написал приёмку и списание в виде «прочитать остаток → проверить → записать» и в README
-сам описал риск: «при двух одновременных списаниях второй клиент получит 500 вместо 409».
-Перед сдачей мы проверили это на живом сервере, отправив много запросов одновременно, и оказалось хуже:
+The AI wrote receive and ship as "read stock → check → write" and, in the README,
+described the risk itself: "with two simultaneous shipments the second client will get a 500 instead of a 409".
+Before submitting, we checked this on a live server by sending many requests at once, and it turned out worse:
 
-- 200 одновременных приёмок по 1 шт. дали остаток **3 вместо 200**;
-- 40 одновременных списаний по 1 шт. при остатке 10 **прошли все 40**.
+- 200 simultaneous receipts of 1 unit gave a stock of **3 instead of 200**;
+- 40 simultaneous shipments of 1 unit with stock 10 — **all 40 went through**.
 
-Параллельные запросы читали одно и то же старое значение и перезаписывали результат друг друга.
-Исправили атомарным запросом: `UPDATE products SET qty = qty - :n WHERE id = :id AND qty >= :n`.
-Проверка и изменение теперь происходят в базе за один шаг. Добавили два автотеста на параллельные
-запросы и убедились, что на старом коде они падают, а на новом проходят.
+Parallel requests read the same old value and overwrote each other's results.
+We fixed it with an atomic query: `UPDATE products SET qty = qty - :n WHERE id = :id AND qty >= :n`.
+The check and the change now happen in the database in one step. We added two automated tests for concurrent
+requests and confirmed they fail on the old code and pass on the new one.
 
-Вывод: описание риска в README — не проверка. Утверждения о поведении кода нужно подтверждать запуском.
+Takeaway: describing a risk in the README is not verification. Claims about how code behaves have to be confirmed by running it.

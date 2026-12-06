@@ -15,7 +15,7 @@ app = FastAPI(title="Warehouse API")
 @app.post("/products", status_code=201, response_model=ProductOut)
 def create_product(data: ProductCreate, db: Session = Depends(get_db)):
     if db.scalar(select(Product).where(Product.sku == data.sku)):
-        raise HTTPException(409, f"Товар с артикулом '{data.sku}' уже существует")
+        raise HTTPException(409, f"Product with SKU '{data.sku}' already exists")
 
     product = Product(sku=data.sku, name=data.name)
     db.add(product)
@@ -23,7 +23,7 @@ def create_product(data: ProductCreate, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, f"Товар с артикулом '{data.sku}' уже существует")
+        raise HTTPException(409, f"Product with SKU '{data.sku}' already exists")
     db.refresh(product)
     return product
 
@@ -36,7 +36,7 @@ def list_products(db: Session = Depends(get_db)):
 def get_product_or_404(db: Session, sku: str) -> Product:
     product = db.scalar(select(Product).where(Product.sku == sku))
     if product is None:
-        raise HTTPException(404, f"Товар с артикулом '{sku}' не найден")
+        raise HTTPException(404, f"Product with SKU '{sku}' not found")
     return product
 
 
@@ -71,8 +71,8 @@ def ship_product(sku: str, data: QtyIn, db: Session = Depends(get_db)):
         db.refresh(product)
         raise HTTPException(
             409,
-            f"Недостаточно товара '{sku}': на складе {product.qty}, "
-            f"а списать пытаются {data.qty}",
+            f"Not enough stock for '{sku}': {product.qty} in stock, "
+            f"tried to ship {data.qty}",
         )
 
     db.add(Movement(product_id=product.id, kind="ship", qty=data.qty))

@@ -31,6 +31,6 @@ def client(tmp_path):
 
 @pytest.fixture
 def product(client):
-    response = client.post("/products", json={"sku": "A-100", "name": "Кружка белая"})
+    response = client.post("/products", json={"sku": "A-100", "name": "White mug"})
     assert response.status_code == 201
     return response.json()

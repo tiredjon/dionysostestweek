@@ -9,7 +9,7 @@ def get_qty(client, sku):
 
 
 def test_new_product_has_zero_qty(product):
-    assert product == {"sku": "A-100", "name": "Кружка белая", "qty": 0}
+    assert product == {"sku": "A-100", "name": "White mug", "qty": 0}
 
 
 def test_receive_increases_qty(client, product):
@@ -36,12 +36,12 @@ def test_ship_more_than_stock_is_rejected(client, product):
     response = client.post("/products/A-100/ship", json={"qty": 3})
 
     assert response.status_code == 409
-    assert "Недостаточно товара" in response.json()["detail"]
+    assert "Not enough stock" in response.json()["detail"]
     assert get_qty(client, "A-100") == 2
 
 
 def test_duplicate_sku_is_rejected(client, product):
-    response = client.post("/products", json={"sku": "A-100", "name": "Другая кружка"})
+    response = client.post("/products", json={"sku": "A-100", "name": "Another mug"})
 
     assert response.status_code == 409
 
